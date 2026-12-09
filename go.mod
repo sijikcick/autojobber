@@ -1,3 +1,4 @@
-module main.go
+module autojobber
 
 go 1.27.4
+
