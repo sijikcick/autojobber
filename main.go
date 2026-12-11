@@ -1,6 +1,7 @@
 package main
 
 import (
+	"autojobber/fetch"
 	"database"
 	"fmt"
 	"os"
@@ -31,4 +32,11 @@ func main() {
 	}
 
 	fmt.Println("Database closed successfully!")
+
+	result, err := fetch.FetchJobApplication("example.com")
+	if err != nil {
+		fmt.Println("Error:", err)
+	} else {
+		fmt.Println("Result:", result)
+	}
 }
