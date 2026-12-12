@@ -33,7 +33,16 @@ func main() {
 
 	fmt.Println("Database closed successfully!")
 
-	result, err := fetch.FetchJobApplication("example.com")
+	var domain string
+	fmt.Print("Enter the domain URL (e.g., https://example.com): ")
+	_, err = fmt.Scanln(&domain)
+	if err != nil {
+		fmt.Println("Error reading input:", err)
+		os.Exit(1)
+	}
+
+	// Pass the domain to fetch.go's function
+	result, err := fetch.FetchJobApplication(domain)
 	if err != nil {
 		fmt.Println("Error:", err)
 	} else {

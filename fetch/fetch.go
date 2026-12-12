@@ -17,7 +17,7 @@ func FetchJobApplication(domain string) (string, error) {
 	}
 
 	// Construct the URL
-	url := fmt.Sprintf("https://%s", domain)
+	url := fmt.Sprintf("%s", domain)
 	// Send HTTP request
 	resp, err := http.Get(url)
 	if err != nil {
