@@ -1,44 +1,67 @@
 package fetch
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 )
 
 type html_input struct {
 }
 
-func FetchJobApplication(domain string) (string, error) {
-	// Simple fail if no domain provided
-	if domain == "" {
+const maxBodyBytes = 5 << 20 // 5MB
+
+type jobApplicationPayload struct {
+	Domain string `json:"domain"`
+	HTML   string `json:"html"`
+}
+
+func FetchJobApplication(rawURL string) (string, error) {
+	if strings.TrimSpace(rawURL) == "" {
 		return "", fmt.Errorf("domain cannot be empty")
 	}
 
-	// Construct the URL
-	url := fmt.Sprintf("%s", domain)
-	// Send HTTP request
-	resp, err := http.Get(url)
+	if !strings.Contains(rawURL, "://") {
+		rawURL = "https://" + rawURL
+	}
+
+	parsed, err := url.ParseRequestURI(rawURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", fmt.Errorf("invalid URL: %s", rawURL)
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(parsed.String())
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
 
-	// Check response status
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("failed to fetch: status code %d", resp.StatusCode)
 	}
-	// Read response body
-	body, err := io.ReadAll(resp.Body)
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
 	if err != nil {
 		return "", err
 	}
 
-	// Simple match check (replace with actual parsing logic)
-	if !strings.Contains(string(body), "job-application") {
-		return "", fmt.Errorf("no job application found at %s", url)
+	htmlStr := string(body)
+	if !strings.Contains(htmlStr, "job-application") {
+		return "", fmt.Errorf("no job application found at %s", parsed.String())
 	}
-	// Return JSON response
-	return fmt.Sprintf(`{"domain":"%s","html":"%s"}`, domain, string(body)), nil
+
+	out, err := json.Marshal(jobApplicationPayload{
+		Domain: parsed.Host,
+		HTML:   htmlStr,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return string(out), nil
 }
