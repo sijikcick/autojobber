@@ -2,8 +2,10 @@ package main
 
 import (
 	"autojobber/fetch"
+	"autojobber/qwen"
 	"database"
 	"fmt"
+	"log"
 	"os"
 )
 
@@ -48,4 +50,28 @@ func main() {
 	} else {
 		fmt.Println("Result:", result)
 	}
+
+	baseURL := os.Getenv("QWEN_BASE_URL")
+	if baseURL == "" {
+		baseURL = "http://localhost:11434/v1"
+	}
+
+	cfg := qwen.Config{
+		BaseURL: baseURL,
+		APIKey:  os.Getenv("QWEN_API_KEY"),
+		Model:   "hf.co/Qwen/Qwen3-4B-GGUF:Q6_K",
+	}
+
+	msgs := []qwen.Message{
+		{Role: "system", Content: "Return only valid JSON."},
+		{Role: "user", Content: "Map name='Alex' to field id='full_name' as JSON."},
+	}
+
+	rawResp, err := qwen.Chat(cfg, msgs, 0.7, false)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println(rawResp)
+
 }
