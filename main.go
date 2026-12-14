@@ -4,10 +4,30 @@ import (
 	"autojobber/fetch"
 	"autojobber/qwen"
 	"database"
+	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 )
+
+type JobApplicationPayload struct {
+	Domain string `json:"domain"`
+	HTML   string `json:"html"`
+}
+
+func HandleQwenInput(w http.ResponseWriter, r *http.Request) {
+	var payload JobApplicationPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
+		return
+	}
+
+	// Here, send payload to Qwen model (e.g., via a function or external service)
+	// Example: callQwenModel(payload.Domain, payload.HTML)
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]bool{"success": true})
+}
 
 func main() {
 	// Initialize the database
@@ -47,8 +67,12 @@ func main() {
 	result, err := fetch.FetchJobApplication(domain)
 	if err != nil {
 		fmt.Println("Error:", err)
-	} else {
-		fmt.Println("Result:", result)
+		os.Exit(1)
+	}
+	var payload JobApplicationPayload
+	if err := json.Unmarshal([]byte(result), &payload); err != nil {
+		fmt.Printf("Error parsing JSON: %v\n", err)
+		os.Exit(1)
 	}
 
 	//qwen area
@@ -65,7 +89,7 @@ func main() {
 
 	msgs := []qwen.Message{
 		{Role: "system", Content: "Return only valid JSON."},
-		{Role: "user", Content: "Map name='Alex' to field id='full_name' as JSON."},
+		{Role: "user", Content: payload.HTML},
 	}
 
 	rawResp, err := qwen.Chat(cfg, msgs, 0.7, false)
@@ -73,6 +97,6 @@ func main() {
 		log.Fatal(err)
 	}
 
-	fmt.Println(rawResp)
+	fmt.Println("qwen resp", rawResp)
 
 }
