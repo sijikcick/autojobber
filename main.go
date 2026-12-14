@@ -51,6 +51,7 @@ func main() {
 		fmt.Println("Result:", result)
 	}
 
+	//qwen area
 	baseURL := os.Getenv("QWEN_BASE_URL")
 	if baseURL == "" {
 		baseURL = "http://localhost:11434/v1"

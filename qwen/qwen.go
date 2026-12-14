@@ -72,3 +72,21 @@ func Chat(cfg Config, messages []Message, temperature float64, enableThinking bo
 
 	return string(body), nil
 }
+
+type JobApplicationPayload struct {
+	Domain string `json:"domain"`
+	HTML   string `json:"html"`
+}
+
+func HandleQwenInput(w http.ResponseWriter, r *http.Request) {
+	var payload JobApplicationPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
+		return
+	}
+
+	// Here, send payload to Qwen model (e.g., via a function or external service)
+	// Example: callQwenModel(payload.Domain, payload.HTML)
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]bool{"success": true})
+}
