@@ -4,11 +4,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"strings"
-	"time"
+	"github.com/go-puppeteer/puppeteer"
 )
 
 type html_input struct {
@@ -36,30 +34,30 @@ func FetchJobApplication(rawURL string) (string, error) {
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return "", fmt.Errorf("invalid URL: %s", rawURL)
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(parsed.String())
+
+	driver, err := puppeteer.New()
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer driver.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("failed to fetch: status code %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+	page, err := driver.NewPage()
 	if err != nil {
 		return "", err
 	}
-
-	htmlStr := string(body)
-	if !strings.Contains(htmlStr, "job-application") {
-		return "", fmt.Errorf("no job application found at %s", parsed.String())
+	err = page.GoTo(parsed.String(), nil)
+	if err != nil {
+		return "", err
+	}
+	html, err := page.Content()
+	if err != nil {
+		return "", err
 	}
 
 	// Initial JSON payload (before database integration)
 	out, err := json.Marshal(jobApplicationPayload{
 		Domain: parsed.Host,
-		HTML:   htmlStr,
+		HTML:   html,
 	})
 	_ = out
 	if err != nil {
@@ -78,7 +76,7 @@ func FetchJobApplication(rawURL string) (string, error) {
 		return "", fmt.Errorf("database query failed: %v", err)
 	}
 	// Inject skill into HTML (simplified logic)
-	updatedHTML := injectSkillIntoHTML(htmlStr, skill)
+	updatedHTML := injectSkillIntoHTML(html, skill)
 
 	// Final payload with injected skill
 	payload := jobApplicationPayload{
