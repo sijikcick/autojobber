@@ -1,12 +1,15 @@
 package fetch
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
-	"github.com/go-puppeteer/puppeteer"
+	"time"
+
+	"github.com/chromedp/chromedp"
 )
 
 type html_input struct {
@@ -35,40 +38,27 @@ func FetchJobApplication(rawURL string) (string, error) {
 		return "", fmt.Errorf("invalid URL: %s", rawURL)
 	}
 
-	driver, err := puppeteer.New()
-	if err != nil {
-		return "", err
-	}
-	defer driver.Close()
+	ctx, cancel := chromedp.NewContext(context.Background())
+	defer cancel()
 
-	page, err := driver.NewPage()
-	if err != nil {
-		return "", err
+	// 2. Navigate and wait for the page to load
+	if err := chromedp.Do(ctx,
+		chromedp.Navigate(parsed.String()),
+		chromedp.WaitReady("body"),
+		chromedp.Sleep(1*time.Second),
+	); err != nil {
+		return "", fmt.Errorf("failed to fetch page: %v", err)
 	}
-	err = page.GoTo(parsed.String(), nil)
+	// 3. Extract and return the HTML
+	html, err := chromedp.Run(ctx, chromedp.OuterHTML("html"))
 	if err != nil {
-		return "", err
-	}
-	html, err := page.Content()
-	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to extract html: %v", err)
 	}
 
-	// Initial JSON payload (before database integration)
-	out, err := json.Marshal(jobApplicationPayload{
-		Domain: parsed.Host,
-		HTML:   html,
-	})
-	_ = out
-	if err != nil {
-		return "", err
-	}
-	// Database integration (after initial processing)
 	db, err := sql.Open("sqlite3", dbFile)
 	if err != nil {
 		return "", fmt.Errorf("failed to connect to database: %v", err)
 	}
-	defer db.Close()
 
 	var skill string
 	err = db.QueryRow("SELECT skill FROM projects WHERE domain = ?", extractDomain(rawURL)).Scan(&skill)
