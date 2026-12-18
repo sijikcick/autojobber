@@ -6,10 +6,10 @@ import (
 )
 
 type Progression struct {
-	ID        int
+	ID        uint
 	UserID    int
-	ProjectID int
-	SkillID   int
+	ProjectID uint
+	SkillID   uint
 	Progress  string
 	Timestamp string
 }

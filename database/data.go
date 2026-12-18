@@ -3,6 +3,7 @@ package database
 import (
 	"database/models"
 	"fmt"
+	"time"
 	_ "time"
 
 	"github.com/spf13/cobra"
@@ -30,7 +31,7 @@ func InitDB() error {
 	}
 
 	// Auto-migrate tables
-	if err := Database.AutoMigrate(&models.Project{}, &models.Skill{}, &models.ProjectSkill{}); err != nil {
+	if err := Database.AutoMigrate(&models.Project{}, &models.Skill{}, &models.ProjectSkill{}, &models.User{}, &models.Progression{}); err != nil {
 		return err
 	}
 	return nil
@@ -42,6 +43,16 @@ func InitializeDB() {
 	s := models.Skill{Name: "Go"}
 	ps := models.ProjectSkill{ProjectID: p.ID, SkillID: s.ID}
 
+	user := models.User{Name: "Sjikcick", Email: "jijirekt@gmail.com"}
+
+	progression := models.Progression{
+		UserID:    user.ID,
+		ProjectID: p.ID,
+		SkillID:   s.ID,
+		Progress:  "Completed 50% of tasks",
+		Timestamp: time.Now().Format("2006-01-02 15:04:05"),
+	}
+
 	if err := Database.Create(&p).Error; err != nil {
 		panic("Failed to create project: " + err.Error())
 	}
@@ -50,5 +61,11 @@ func InitializeDB() {
 	}
 	if err := Database.Create(&ps).Error; err != nil {
 		panic("Failed to create project-skill relationship: " + err.Error())
+	}
+	if err := Database.Create(&user).Error; err != nil {
+		panic("Failed to create user: " + err.Error())
+	}
+	if err := Database.Create(&progression).Error; err != nil {
+		panic("Failed to record progress: " + err.Error())
 	}
 }
