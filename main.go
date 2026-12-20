@@ -9,11 +9,22 @@ import (
 	"log"
 	"net/http"
 	"os"
+
+	"github.com/spf13/cobra"
 )
 
 type JobApplicationPayload struct {
 	Domain string `json:"domain"`
 	HTML   string `json:"html"`
+}
+
+var RootCmd = &cobra.Command{
+	Use:   "ocr-db",
+	Short: "OCR Database CLI",
+	Long:  "A command-line interface for interacting with the OCR database.",
+	Run: func(cmd *cobra.Command, args []string) {
+		cmd.Help()
+	},
 }
 
 func HandleQwenInput(w http.ResponseWriter, r *http.Request) {
@@ -36,12 +47,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Execute Cobra CLI commands
-	if err := database.RootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to execute CLI commands: %v\n", err)
-		os.Exit(1)
-	}
-
 	// Extract the underlying *sql.DB to close the GORM v2 connection
 	sqlDB, err := database.Database.DB()
 	if err != nil {
@@ -54,6 +59,39 @@ func main() {
 	}
 
 	fmt.Println("Database closed successfully!")
+
+	dataCmd := &cobra.Command{
+		Use:   "data",
+		Short: "Insert data into the database",
+		Long:  "Insert user, project, skill, or progression data into the database.",
+		Run: func(cmd *cobra.Command, args []string) {
+			fmt.Println("Database operations:")
+			fmt.Println("  insert-user <name> <email> <phone> <address> <city>")
+			fmt.Println("  insert-project <name>")
+			fmt.Println("  insert-skill <name>")
+			fmt.Println("  insert-progression <user_id> <project_id> <skill_id> <progress>")
+		},
+	}
+
+	urlCmd := &cobra.Command{
+		Use:   "url",
+		Short: "Fetch a URL and process it with AI",
+		Long:  "Fetch a URL using the AI and store the result in the database.",
+		Run: func(cmd *cobra.Command, args []string) {
+			if len(args) != 1 {
+				fmt.Println("Usage: url <url>")
+				return
+			}
+			rawURL := args[0]
+			result, err := fetch.FetchJobApplication(rawURL)
+			if err != nil {
+
+				fmt.Printf("Error fetching URL: %v\n", err)
+				return
+			}
+			fmt.Println("Fetched data:", result)
+		},
+	}
 
 	var domain string
 	fmt.Print("Enter the domain URL (e.g., https://example.com): ")
@@ -99,4 +137,12 @@ func main() {
 
 	fmt.Println("qwen resp", rawResp)
 
+	// Add subcommands to the root command
+	RootCmd.AddCommand(dataCmd)
+	RootCmd.AddCommand(urlCmd)
+
+	// Execute the command
+	if err := RootCmd.Execute(); err != nil {
+		fmt.Println("Error executing command:", err)
+	}
 }

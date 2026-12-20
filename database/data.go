@@ -2,7 +2,6 @@ package database
 
 import (
 	"database/models"
-	"fmt"
 	"time"
 	_ "time"
 
@@ -14,11 +13,11 @@ import (
 var Database *gorm.DB
 
 var RootCmd = &cobra.Command{
-	Use: "ocr-db",
+	Use:   "ocr-db",
+	Short: "OCR Database CLI",
+	Long:  "A command-line interface for interacting with the OCR database.",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("OCR Database commands:")
-		fmt.Println("  insert-project <name>")
-		fmt.Println("  insert-skill <name>")
+		cmd.Help()
 	},
 }
 
@@ -31,7 +30,12 @@ func InitDB() error {
 	}
 
 	// Auto-migrate tables
-	if err := Database.AutoMigrate(&models.Project{}, &models.Skill{}, &models.ProjectSkill{}, &models.User{}, &models.Progression{}); err != nil {
+	if err := Database.AutoMigrate(&models.Project{},
+		&models.Skill{},
+		&models.ProjectSkill{},
+		&models.User{},
+		&models.Progression{},
+	); err != nil {
 		return err
 	}
 	return nil
