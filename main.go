@@ -4,6 +4,7 @@ import (
 	"autojobber/fetch"
 	"autojobber/qwen"
 	"database"
+	"database/models"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -40,7 +41,8 @@ func HandleQwenInput(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]bool{"success": true})
 }
 
-func main() {
+func InsertData() {
+	fmt.Println("Inserting data into database...")
 	// Initialize the database
 	if err := database.InitDB(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize database: %v\n", err)
@@ -65,14 +67,33 @@ func main() {
 		Short: "Insert data into the database",
 		Long:  "Insert user, project, skill, or progression data into the database.",
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Println("Database operations:")
-			fmt.Println("  insert-user <name> <email> <phone> <address> <city>")
-			fmt.Println("  insert-project <name>")
-			fmt.Println("  insert-skill <name>")
-			fmt.Println("  insert-progression <user_id> <project_id> <skill_id> <progress>")
+			if len(args) != 5 {
+				fmt.Println("Usage: insert-user <name> <email> <phone> <address> <city>")
+				return
+			}
+			name, email, phone, address, city := args[0], args[1], args[2], args[3], args[4]
+			user := models.User{
+				Name:    name,
+				Email:   email,
+				Phone:   phone,
+				Address: address,
+				City:    city,
+			}
+			if err := database.Database.Create(&user).Error; err != nil {
+				fmt.Printf("Failed to insert user: %v\n", err)
+			} else {
+				fmt.Printf("User inserted: ID=%d\n", user.ID)
+			}
 		},
 	}
+	RootCmd.AddCommand(dataCmd)
+	// Execute the command
+	if err := RootCmd.Execute(); err != nil {
+		fmt.Println("Error executing command:", err)
+	}
+}
 
+func FetchURL() {
 	urlCmd := &cobra.Command{
 		Use:   "url",
 		Short: "Fetch a URL and process it with AI",
@@ -95,7 +116,7 @@ func main() {
 
 	var domain string
 	fmt.Print("Enter the domain URL (e.g., https://example.com): ")
-	_, err = fmt.Scanln(&domain)
+	_, err := fmt.Scanln(&domain)
 	if err != nil {
 		fmt.Println("Error reading input:", err)
 		os.Exit(1)
@@ -138,11 +159,35 @@ func main() {
 	fmt.Println("qwen resp", rawResp)
 
 	// Add subcommands to the root command
-	RootCmd.AddCommand(dataCmd)
-	RootCmd.AddCommand(urlCmd)
 
+	RootCmd.AddCommand(urlCmd)
 	// Execute the command
 	if err := RootCmd.Execute(); err != nil {
 		fmt.Println("Error executing command:", err)
+	}
+
+}
+
+func Prompt(message string) string {
+	var input string
+	fmt.Print(message)
+	fmt.Scanln(&input)
+	return input
+}
+
+func main() {
+	fmt.Println("Choose an option:")
+	fmt.Println("1. Insert data into database")
+	fmt.Println("2. Fetch URL")
+	var choice int
+	fmt.Scanln(&choice)
+
+	switch choice {
+	case 1:
+		InsertData()
+	case 2:
+		FetchURL()
+	default:
+		fmt.Println("Invalid choice. Please try again.")
 	}
 }
