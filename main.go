@@ -3,6 +3,7 @@ package main
 import (
 	"autojobber/fetch"
 	"autojobber/qwen"
+	"bufio"
 	"database"
 	"database/models"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -41,56 +43,59 @@ func HandleQwenInput(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]bool{"success": true})
 }
 
-func InsertData() {
+var insertCmd = &cobra.Command{
+	Use:   "insert",
+	Short: "Insert records into the database",
+}
+var insertDataCmd = &cobra.Command{
+	Use:   "data <name> <email> <phone> <address> <city>",
+	Short: "Insert user data into the database",
+	Args:  cobra.ExactArgs(5),
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		return database.InitDB()
+	},
+	RunE: func(cmd *cobra.Command, args []string) error {
+		user := models.User{
+			Name:    args[0],
+			Email:   args[1],
+			Phone:   args[2],
+			Address: args[3],
+			City:    args[4],
+		}
+		if err := database.Database.Create(&user).Error; err != nil {
+			return fmt.Errorf("failed to insert user: %w", err)
+		}
+		fmt.Printf("User inserted: ID=%d\n", user.ID)
+		return nil
+	},
+}
+
+func InsertData(reader *bufio.Reader) {
 	fmt.Println("Inserting data into database...")
-	// Initialize the database
 	if err := database.InitDB(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize database: %v\n", err)
-		os.Exit(1)
+		return
 	}
 
-	// Extract the underlying *sql.DB to close the GORM v2 connection
-	sqlDB, err := database.Database.DB()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to retrieve database instance: %v\n", err)
-		os.Exit(1)
-	}
-	if err := sqlDB.Close(); err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to close database: %v\n", err)
-		os.Exit(1)
+	prompt := func(label string) string {
+		fmt.Printf("%s: ", label)
+		val, _ := reader.ReadString('\n')
+		return strings.TrimSpace(val)
 	}
 
-	fmt.Println("Database closed successfully!")
+	user := models.User{
+		Name:    prompt("Name"),
+		Email:   prompt("Email"),
+		Phone:   prompt("Phone"),
+		Address: prompt("Address"),
+		City:    prompt("City"),
+	}
 
-	dataCmd := &cobra.Command{
-		Use:   "data",
-		Short: "Insert data into the database",
-		Long:  "Insert user, project, skill, or progression data into the database.",
-		Run: func(cmd *cobra.Command, args []string) {
-			if len(args) != 5 {
-				fmt.Println("Usage: insert-user <name> <email> <phone> <address> <city>")
-				return
-			}
-			name, email, phone, address, city := args[0], args[1], args[2], args[3], args[4]
-			user := models.User{
-				Name:    name,
-				Email:   email,
-				Phone:   phone,
-				Address: address,
-				City:    city,
-			}
-			if err := database.Database.Create(&user).Error; err != nil {
-				fmt.Printf("Failed to insert user: %v\n", err)
-			} else {
-				fmt.Printf("User inserted: ID=%d\n", user.ID)
-			}
-		},
+	if err := database.Database.Create(&user).Error; err != nil {
+		fmt.Printf("Failed to insert user: %v\n", err)
+		return
 	}
-	RootCmd.AddCommand(dataCmd)
-	// Execute the command
-	if err := RootCmd.Execute(); err != nil {
-		fmt.Println("Error executing command:", err)
-	}
+	fmt.Printf("User inserted: ID=%d\n", user.ID)
 }
 
 func FetchURL() {
@@ -181,18 +186,31 @@ func Prompt(message string) string {
 }
 
 func main() {
-	fmt.Println("Choose an option:")
-	fmt.Println("1. Insert data into database")
-	fmt.Println("2. Fetch URL")
-	var choice int
-	fmt.Scanln(&choice)
+	reader := bufio.NewReader(os.Stdin)
 
-	switch choice {
-	case 1:
-		InsertData()
-	case 2:
-		FetchURL()
-	default:
-		fmt.Println("Invalid choice. Please try again.")
+	for {
+		fmt.Println("\nChoose an option:")
+		fmt.Println("1. Insert data into database")
+		fmt.Println("2. Fetch URL")
+		fmt.Println("3. Your New Module")
+		fmt.Println("0. Exit")
+
+		fmt.Print("> ")
+
+		line, _ := reader.ReadString('\n')
+
+		choice := strings.TrimSpace(line)
+		switch choice {
+		case "1":
+			InsertData(reader)
+		case "2":
+			FetchURL()
+		case "4":
+			QueryData()
+		case "0":
+			return
+		default:
+			fmt.Println("Invalid choice. Please try again.")
+		}
 	}
 }
