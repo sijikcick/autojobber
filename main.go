@@ -184,7 +184,58 @@ func Prompt(message string) string {
 	fmt.Scanln(&input)
 	return input
 }
+func querySlice[T any](label string, dest *[]T, printRow func(T)) error {
+	if err := database.Database.Find(dest).Error; err != nil {
+		return fmt.Errorf("error fetching %s: %w", label, err)
+	}
+	fmt.Printf("\n%s (%d):\n", label, len(*dest))
+	for _, item := range *dest {
+		printRow(item)
+	}
+	return nil
+}
 
+func QueryData() {
+	if database.Database == nil {
+		if err := database.InitDB(); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to initialize database: %v\n", err)
+			return
+		}
+	}
+
+	var projects []models.Project
+	if err := querySlice("Projects", &projects, func(p models.Project) {
+		fmt.Printf("- ID: %d, Name: %s\n", p.ID, p.Name)
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+
+	var skills []models.Skill
+	if err := querySlice("Skills", &skills, func(s models.Skill) {
+		fmt.Printf("- ID: %d, Name: %s\n", s.ID, s.Name)
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+
+	var users []models.User
+	if err := querySlice("Users", &users, func(u models.User) {
+		fmt.Printf("- ID: %d, Name: %s, Email: %s\n", u.ID, u.Name, u.Email)
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+
+	var progressions []models.Progression
+	if err := querySlice("Progressions", &progressions, func(p models.Progression) {
+		fmt.Printf("- User: %d, Project: %d, Skill: %d, Progress: %s\n",
+			p.UserID, p.ProjectID, p.SkillID, p.Progress)
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+}
 func main() {
 	reader := bufio.NewReader(os.Stdin)
 
@@ -192,7 +243,7 @@ func main() {
 		fmt.Println("\nChoose an option:")
 		fmt.Println("1. Insert data into database")
 		fmt.Println("2. Fetch URL")
-		fmt.Println("3. Your New Module")
+		fmt.Println("3. Query existing data")
 		fmt.Println("0. Exit")
 
 		fmt.Print("> ")
@@ -205,7 +256,7 @@ func main() {
 			InsertData(reader)
 		case "2":
 			FetchURL()
-		case "4":
+		case "3":
 			QueryData()
 		case "0":
 			return
