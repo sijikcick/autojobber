@@ -12,9 +12,6 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-type html_input struct {
-}
-
 const maxBodyBytes = 5 << 20 // 5MB
 
 type jobApplicationPayload struct {

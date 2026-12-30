@@ -32,7 +32,6 @@ func Chat(cfg Config, messages []Message, temperature float64, enableThinking bo
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 30 * time.Second
 	}
-
 	reqBody := chatRequest{
 		Model:          cfg.Model,
 		Messages:       messages,
@@ -69,6 +68,14 @@ func Chat(cfg Config, messages []Message, temperature float64, enableThinking bo
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
 	}
+	resp, err = client.Do(req)
+	if err != nil {
+		fmt.Printf("Error sending request: %v\n", err)
+		return "", err
+	}
+	defer resp.Body.Close()
+	fmt.Printf("Response status: %d\n", resp.StatusCode)
 
 	return string(body), nil
+
 }

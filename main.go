@@ -135,20 +135,25 @@ func FetchURL() {
 	}
 
 	//qwen area
-	baseURL := os.Getenv("QWEN_BASE_URL")
-	if baseURL == "" {
-		baseURL = "http://localhost:11434/v1"
-	}
+	baseURL := "http://localhost:11434"
 
 	cfg := qwen.Config{
 		BaseURL: baseURL,
-		APIKey:  os.Getenv("QWEN_API_KEY"),
+		APIKey:  "http://localhost:11434",
 		Model:   "hf.co/Qwen/Qwen3-4B-GGUF:Q6_K",
 	}
 
 	msgs := []qwen.Message{
 		{Role: "system", Content: "Return only valid JSON."},
 		{Role: "user", Content: payload.HTML},
+	}
+	// Call Chat function with valid messages
+	messages := []qwen.Message{{Role: "user", Content: "Test query"}}
+	response, err := qwen.Chat(cfg, messages, 0.7, true)
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+	} else {
+		fmt.Println("Response:", response)
 	}
 
 	rawResp, err := qwen.Chat(cfg, msgs, 0.7, false)
