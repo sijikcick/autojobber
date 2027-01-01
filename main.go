@@ -43,10 +43,6 @@ func HandleQwenInput(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]bool{"success": true})
 }
 
-var insertCmd = &cobra.Command{
-	Use:   "insert",
-	Short: "Insert records into the database",
-}
 var insertDataCmd = &cobra.Command{
 	Use:   "data <name> <email> <phone> <address> <city>",
 	Short: "Insert user data into the database",
@@ -178,12 +174,6 @@ func FetchURL() {
 
 }
 
-func Prompt(message string) string {
-	var input string
-	fmt.Print(message)
-	fmt.Scanln(&input)
-	return input
-}
 func querySlice[T any](label string, dest *[]T, printRow func(T)) error {
 	if err := database.Database.Find(dest).Error; err != nil {
 		return fmt.Errorf("error fetching %s: %w", label, err)
